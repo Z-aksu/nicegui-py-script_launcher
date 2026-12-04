@@ -50,6 +50,7 @@ class Script:
     stderr_encoding: str = ""
     cmd_utf8: bool = False
     python_io_encoding: str = "utf8"
+    macos_admin: bool = False
 
     def __post_init__(self):
         fields = (
@@ -68,6 +69,7 @@ class Script:
             any(not isinstance(value, str) for value in fields)
             or type(self.pinned) is not bool
             or type(self.cmd_utf8) is not bool
+            or type(self.macos_admin) is not bool
         ):
             raise ValueError("脚本字段的类型不正确。")
         if self.group_id is not None and (not isinstance(self.group_id, str) or not self.group_id.strip()):
@@ -79,6 +81,8 @@ class Script:
         suffixes = SCRIPT_FILE_SUFFIXES.get(self.mode)
         if self.mode not in ("cmd", "shell") and suffixes is None:
             raise ValueError("脚本类型不受支持。")
+        if self.macos_admin and self.mode != "shell":
+            raise ValueError("macOS 管理员权限仅支持 Shell 命令。")
         if self.python_io_encoding not in ("utf8", "oem"):
             raise ValueError("Python 启动编码不受支持。")
         object.__setattr__(self, "encoding", normalize_encoding(self.encoding))
@@ -155,6 +159,8 @@ class Script:
             del fields["cmd_utf8"]
         if self.python_io_encoding == "utf8":
             del fields["python_io_encoding"]
+        if not self.macos_admin:
+            del fields["macos_admin"]
         return fields
 
 

@@ -14,7 +14,8 @@ from ..config import (
     ScriptGroup,
 )
 from ..logs import ENCODING_LABELS, normalize_encoding
-from ..system import WINDOWS
+from ..macos_admin import legacy_sudo_command, validate_admin_command
+from ..system import MACOS, WINDOWS
 from .log_view import LogView
 
 MODES = {"cmd": "CMD 命令", "shell": "Shell 命令", "node": "Node.js 文件", "python": "Python 文件"}
@@ -90,6 +91,19 @@ class ScriptEditor:
                 self.target = ui.input(MODES[current_mode], value=original.target if original else "")
                 self.target.props("outlined dense stack-label").classes("field-grow")
                 self.target_picker = self._picker(self.target, "选择脚本文件", script=True)
+            if MACOS:
+                with ui.column().classes("full-width gap-1") as self.admin_field:
+                    self.admin = ui.checkbox(
+                        "以管理员权限运行", value=bool(original and original.macos_admin),
+                        on_change=self._show_admin,
+                    ).props("dense")
+                    self.admin_hint = ui.label(
+                        "整条 Shell 命令将以管理员权限运行。需要验证时会打开 macOS 窗口。"
+                    ).classes("dialog-message")
+                    self.remove_sudo = ui.button("移除命令开头的 sudo", on_click=self._remove_sudo).props(
+                        "flat dense no-caps"
+                    ).classes("self-start")
+                self.target.on_value_change(self._show_admin)
             self.arguments = ui.input(
                 "文件参数",
                 value=original.arguments if original else "",
@@ -169,6 +183,18 @@ class ScriptEditor:
         self.python_field.set_visibility(mode == "python")
         self.cmd_utf8.set_visibility(WINDOWS and mode == "cmd")
         self.cwd.props(f'placeholder="{"留空使用脚本所在目录" if is_file else "留空使用用户主目录"}"')
+        if MACOS:
+            self._show_admin()
+
+    def _show_admin(self) -> None:
+        shell = self.mode.value == "shell"
+        self.admin_field.set_visibility(shell)
+        self.admin_hint.set_visibility(shell and self.admin.value)
+        self.remove_sudo.set_visibility(shell and self.admin.value and bool(legacy_sudo_command(self.target.value)))
+
+    def _remove_sudo(self) -> None:
+        if command := legacy_sudo_command(self.target.value):
+            self.target.set_value(command)
 
     def _script(self) -> Script:
         mode = self.mode.value
@@ -188,10 +214,15 @@ class ScriptEditor:
             python_io_encoding=self.original.python_io_encoding
             if self.original and mode == "python"
             else "utf8",
+            macos_admin=mode == "shell" and (
+                self.admin.value if MACOS else bool(self.original and self.original.macos_admin)
+            ),
         )
 
     @staticmethod
     def _validate_paths(script: Script) -> None:
+        if MACOS and script.macos_admin:
+            validate_admin_command(script.target)
         script.validate_directory()
         script.validate_script_file()
         script.configured_python()

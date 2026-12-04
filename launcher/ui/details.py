@@ -96,7 +96,7 @@ class ScriptDetails:
             self.group_menu.clear()
             return
 
-        self.mode.set_text(MODES[script.mode])
+        self.mode.set_text(MODES[script.mode] + (" · 管理员权限" if script.macos_admin else ""))
         self.command.set_text(script.command_preview())
         self.directory.set_text(str(script.directory()))
         groups = {None: UNGROUPED_NAME, **{item.id: item.name for item in config.groups}}

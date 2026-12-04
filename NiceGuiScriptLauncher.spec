@@ -18,13 +18,17 @@ hiddenimports = [
     'uvicorn.logging', 'uvicorn.loops.auto', 'uvicorn.protocols.http.auto',
     'uvicorn.protocols.websockets.auto', 'uvicorn.lifespan.on',
 ]
+binaries = []
 if sys.platform == 'win32':
     datas += [*collect_data_files('pythonnet'), *copy_metadata('pythonnet')]
     hiddenimports += ['pystray._win32', 'webview.platforms.winforms', 'webview.platforms.edgechromium']
 elif sys.platform == 'darwin':
-    hiddenimports += ['webview.platforms.cocoa']
+    from launcher.build_macos_helpers import build_helpers
 
-analysis = Analysis(['script_launcher.py'], datas=datas, hiddenimports=hiddenimports)
+    hiddenimports += ['webview.platforms.cocoa']
+    binaries = [(str(path), 'launcher/macos_helpers') for path in build_helpers()]
+
+analysis = Analysis(['script_launcher.py'], binaries=binaries, datas=datas, hiddenimports=hiddenimports)
 archive = PYZ(analysis.pure)
 
 if sys.platform == 'darwin':

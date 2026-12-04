@@ -36,6 +36,14 @@ python3 -m venv .venv
 - 日志保留最近一次运行的输出。点击高亮的 HTTP 或 HTTPS 链接会用默认浏览器打开。可复制日志，也可分别预览和设置正常输出与错误输出的编码。CMD 启动代码页和日志解码设置独立生效。
 - Windows 关闭窗口时可将窗口隐藏到托盘。macOS 关闭窗口或按 Command-Q 时退出。如有任务正在运行，退出前会询问是否停止任务。
 
+## macOS 管理员授权
+
+在「编辑脚本」里为 Shell 命令勾选「以管理员权限运行」。例如旧命令 `sudo longnows r local` 可以点击「移除命令开头的 sudo」，保存为 `longnows r local`。此时整条 Shell 命令都会以管理员权限运行。复杂命令中的管道、重定向或内嵌 `sudo` 请在启用前逐项检查。
+
+点击「运行」后，系统 `sudo` 需要验证时，工作台会打开原生密码窗口。验证成功后继续本次运行，取消则结束本次启动。工作台仅保存管理员运行选项。通过 Finder 打开用 Python 3.11 及以上版本构建的应用时，同一个工作台进程发起的管理员任务可按本机 `sudo` 策略复用短期授权缓存。若缓存已过期或系统要求重新验证，会再次弹窗。
+
+有些命令依赖个人的 PATH 或 Shell 启动文件。管理员模式使用 `sudo` 提供的环境。遇到 `command not found`，可在终端用 `command -v longnows` 查到程序位置，再在配置中填写完整路径。文件与文件夹、完全磁盘访问等 macOS 隐私权限在系统设置中授予。
+
 ## 配置与迁移
 
 Windows 配置保存在 `%LOCALAPPDATA%\NiceGuiScriptLauncher\scripts.json`。首次启动时，如果还没有新版配置，会读取 `%LOCALAPPDATA%\WxScriptLauncher\scripts.json` 并复制兼容的 v1–v3 配置。macOS 配置保存在 `~/Library/Application Support/NiceGuiScriptLauncher/scripts.json`。复制配置到另一系统后，脚本和分组仍可读取。运行前需要修改原系统的文件路径，并按需将 CMD 命令改成 Shell 命令，或反向调整。打开工具和默认项按系统保存。
@@ -50,7 +58,9 @@ Windows 配置保存在 `%LOCALAPPDATA%\NiceGuiScriptLauncher\scripts.json`。�
 .\.venv\Scripts\python.exe -m PyInstaller --noconfirm NiceGuiScriptLauncher.spec
 ```
 
-Windows 打包产物位于 `dist\脚本工作台.exe`。在 macOS 安装 `requirements-build.txt` 并运行 `.venv/bin/python -m PyInstaller --noconfirm NiceGuiScriptLauncher.spec` 以在本机生成 `dist/脚本工作台.app`。
+Windows 打包产物位于 `dist\脚本工作台.exe`。macOS 管理员授权组件需要 Xcode Command Line Tools（`xcode-select --install`）。在 macOS 安装 `requirements-build.txt` 并运行 `.venv/bin/python -m PyInstaller --noconfirm NiceGuiScriptLauncher.spec`，会同时编译授权组件并生成 `dist/脚本工作台.app`。若从源码使用管理员模式，先运行 `.venv/bin/python -m launcher.build_macos_helpers`。
+
+macOS 打包后用 Finder 打开应用。配置一个管理员 Shell 命令 `/usr/bin/id -u`，确认首次授权后日志显示 `0`，立即再运行一次以检查本机的缓存策略。再测试授权取消，以及运行 `/bin/sleep 60` 后点击「停止」。
 
 ## 从哪里读代码
 

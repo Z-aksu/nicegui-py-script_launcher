@@ -16,6 +16,11 @@ STATUS_COLORS = {
     "运行中": "running",
     "停止中": "pending",
     "已完成": "running",
+    "等待管理员授权": "running",
+    "正在验证管理员权限": "running",
+    "正在取消授权": "running",
+    "授权已取消": "idle",
+    "授权失败": "failed",
     "运行失败": "failed",
     "启动失败": "failed",
 }
