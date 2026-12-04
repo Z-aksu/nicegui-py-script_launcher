@@ -1,0 +1,5 @@
+nicegui==4.1.0
+pywebview==6.2.1
+pystray==0.19.5; sys_platform == "win32"
+Pillow==12.2.0
+pythonnet==3.2.0; sys_platform == "win32"
