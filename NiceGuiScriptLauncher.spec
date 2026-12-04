@@ -34,7 +34,8 @@ archive = PYZ(analysis.pure)
 if sys.platform == 'darwin':
     exe = EXE(archive, analysis.scripts, exclude_binaries=True, name=TITLE, console=False, upx=False)
     collected = COLLECT(exe, analysis.binaries, analysis.datas, name=TITLE, upx=False)
-    app = BUNDLE(collected, name=f'{TITLE}.app', bundle_identifier='local.nicegui.scriptworkbench')
+    # PyInstaller converts the shared icon to ICNS and registers it in the app bundle.
+    app = BUNDLE(collected, name=f'{TITLE}.app', icon=icon, bundle_identifier='local.nicegui.scriptworkbench')
 else:
     exe = EXE(
         archive, analysis.scripts, analysis.binaries, analysis.datas,
