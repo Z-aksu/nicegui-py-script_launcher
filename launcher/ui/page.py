@@ -145,9 +145,9 @@ class LauncherPage:
             return
         self._reading_logs.add(run)
         try:
-            output = await asyncio.to_thread(run.output)
+            output, stop_notice = await asyncio.to_thread(run.read_log)
             if self.service.run(self.selected_id) is run and not self.details.log.is_deleted:
-                self.details.show_log(output, reset=run is not self._run)
+                self.details.show_log(output, reset=run is not self._run, stop_notice=stop_notice)
                 self._run = run
                 self._log_revision = revision
         finally:

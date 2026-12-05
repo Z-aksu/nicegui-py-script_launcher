@@ -319,13 +319,13 @@ class EncodingEditor:
         try:
             choices = self.stdout.value(), self.stderr.value()
             self.error.set_text("")
-            sample = await asyncio.to_thread(self.run.output, choices)
+            sample, stop_notice = await asyncio.to_thread(self.run.read_log, choices)
         except (OSError, ValueError, LookupError) as exc:
             if revision == self.revision and not self.error.is_deleted:
                 self.error.set_text(str(exc))
             return
         if revision == self.revision and not self.preview.is_deleted:
-            self.preview.show(sample, reset=True)
+            self.preview.show(sample, reset=True, stop_notice=stop_notice)
             self.apply.enable()
 
     async def _apply(self) -> None:

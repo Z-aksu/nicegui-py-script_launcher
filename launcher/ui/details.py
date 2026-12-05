@@ -125,8 +125,8 @@ class ScriptDetails:
         self.delete.set_enabled(available and not view.running)
         self.encoding.set_enabled(available and view.has_output)
 
-    def show_log(self, text: str, *, reset: bool = False) -> None:
-        self.log.show(text, reset=reset)
+    def show_log(self, text: str, *, reset: bool = False, stop_notice: str = "") -> None:
+        self.log.show(text, reset=reset, stop_notice=stop_notice)
         enabled = bool(self.log.text)
         if self.copy.enabled != enabled:
             self.copy.set_enabled(enabled)

@@ -19,6 +19,8 @@ body {
   --terminal-border: #2f4057;
   --terminal-ink: #d5e0ef;
   --terminal-link: #8acbff;
+  --terminal-accent: #98b9e5;
+  --terminal-muted: #8d9db4;
   --body-font: 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
   --mono-font: 'IBM Plex Mono', Consolas, 'Microsoft YaHei UI', monospace;
   font: 1rem/1.45 var(--body-font);
@@ -372,7 +374,7 @@ body .q-btn.accent-button { background: var(--accent-fill) !important; color: va
   border-bottom: 1px solid var(--terminal-border);
   background: var(--terminal-heading);
 }
-.terminal-icon { color: #98b9e5; font-size: 1.15rem; }
+.terminal-icon { color: var(--terminal-accent); font-size: 1.15rem; }
 .terminal-title { flex: 1; font-size: .88rem; font-weight: 600; white-space: nowrap; }
 .terminal-heading .q-btn { color: #c5d4e8 !important; padding-inline: 7px; font-size: .79rem; }
 .log-view {
@@ -400,6 +402,8 @@ body .q-btn.accent-button { background: var(--accent-fill) !important; color: va
 }
 .log-link:hover { color: var(--terminal-ink); }
 .log-link:focus-visible { outline: 1px solid var(--terminal-link); outline-offset: 2px; }
+.log-stop-notice { color: var(--terminal-accent); }
+.log-stop-source { color: var(--terminal-muted); }
 
 .dialog-card {
   --field-height: max(50px, 3.4rem);

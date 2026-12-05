@@ -173,5 +173,4 @@ class TaskRun(BaseTaskRun):
                 process.stderr.close()
             resources.close()
             with self._lock:
-                self._status = "已停止" if self._stop_requested else status
-                self._running = False
+                self._finish(status)

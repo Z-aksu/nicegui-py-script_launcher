@@ -325,5 +325,4 @@ class TaskRun(BaseTaskRun):
                 self._terminate()
                 if process is not None:
                     _winapi.CloseHandle(process)
-                self._status = "已停止" if self._stop_requested else status
-                self._running = False
+                self._finish(status)

@@ -115,7 +115,7 @@ export default {
       return !selecting && output.scrollHeight - output.scrollTop - output.clientHeight <= 4;
     },
 
-    appendBlocks(text) {
+    appendBlocks(text, stopNotice) {
       const output = this.$refs.output;
       const block = output.lastElementChild;
       const length = blockLengths.get(block);
@@ -146,6 +146,20 @@ export default {
         output.appendChild(block);
         text = text.slice(end);
       }
+
+      if (stopNotice) {
+        const block = document.createElement('div');
+        const notice = document.createElement('span');
+        notice.className = 'log-stop-notice';
+        const sourceEnd = stopNotice.indexOf(' ') + 1;
+        const source = document.createElement('span');
+        source.className = 'log-stop-source';
+        source.textContent = stopNotice.slice(0, sourceEnd);
+        notice.append(source, stopNotice.slice(sourceEnd, -1));
+        block.append(notice, '\n');
+        blockLengths.set(block, stopNotice.length);
+        output.appendChild(block);
+      }
     },
 
     trimBlocks(count) {
@@ -163,7 +177,7 @@ export default {
       }
     },
 
-    appendText(remove, text) {
+    appendText(remove, text, stopNotice) {
       const output = this.$refs.output;
       const follow = this.shouldFollow();
       let anchor;
@@ -179,7 +193,7 @@ export default {
       }
 
       this.trimBlocks(remove);
-      this.appendBlocks(text);
+      this.appendBlocks(text, stopNotice);
 
       if (follow) {
         output.scrollTop = output.scrollHeight;
@@ -188,12 +202,12 @@ export default {
       }
     },
 
-    replaceText(text, reset) {
+    replaceText(text, reset, stopNotice) {
       const output = this.$refs.output;
       const follow = reset || this.shouldFollow();
       const scroll = output.scrollTop;
       output.replaceChildren();
-      this.appendBlocks(text);
+      this.appendBlocks(text, stopNotice);
       output.scrollTop = follow ? output.scrollHeight : scroll;
     },
   },

@@ -36,15 +36,18 @@ class LogView(Element, component="log_view.js"):
     def __init__(self) -> None:
         super().__init__()
         self.text = ""
+        self._stop_notice = ""
         self.classes("log-view")
 
-    def show(self, text: str, *, reset: bool = False) -> None:
+    def show(self, text: str, *, reset: bool = False, stop_notice: str = "") -> None:
         text = clean_output(text)
-        if text == self.text and not reset:
+        full_text = text + stop_notice
+        if full_text == self.text and stop_notice == self._stop_notice and not reset:
             return
-        patch = None if reset else retention_patch(self.text, text)
+        patch = None if reset or self._stop_notice else retention_patch(self.text, text)
         if patch is None:
-            self.run_method("replaceText", text, reset)
+            self.run_method("replaceText", text, reset, stop_notice)
         else:
-            self.run_method("appendText", *patch)
-        self.text = text
+            self.run_method("appendText", *patch, stop_notice)
+        self.text = full_text
+        self._stop_notice = stop_notice
