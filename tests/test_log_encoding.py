@@ -68,11 +68,20 @@ class LogEncodingTests(unittest.TestCase):
                 self.assertGreater(task.view().log_revision, revision)
                 self.assertIn("stderr: 日志不是乱码", task.output())
                 self.assertTrue(task.is_running())
+                revision = task.view().log_revision
             finally:
                 task.stop()
                 task._thread.join(5)
             view = task.view()
             self.assertEqual((view.status, view.running), ("已停止", False))
+            self.assertGreater(view.log_revision, revision)
+            stop_message = "[工作台] 脚本已停止。\n"
+            output = task.output(("utf8", "gbk"))
+            self.assertTrue(output.endswith(stop_message), output)
+            self.assertEqual(output.count(stop_message), 1)
+            self.assertIn("stderr: 日志不是乱码", output)
+            task.stop()
+            self.assertEqual(task.view().log_revision, view.log_revision)
 
     def test_legacy_groups_and_cmd_codepage_survive_log_encoding_changes(self):
         with TemporaryDirectory() as directory:
@@ -123,6 +132,7 @@ class LogEncodingTests(unittest.TestCase):
                 self.assertEqual(len(output), 100_000)
                 self.assertIn("END STDOUT", output)
                 self.assertIn("END STDERR", output)
+                self.assertNotIn("[工作台] 脚本已停止。", output)
             finally:
                 task.stop()
                 task._thread.join(5)

@@ -11,6 +11,15 @@ from ..config import UNGROUPED_NAME, LauncherConfig, Script
 from ..process import RunView
 
 IDLE = RunView("就绪", False, False, 0)
+SORTABLE_OPTIONS = {"forceFallback": True, "fallbackOnBody": True, "fallbackTolerance": 5}
+SORTABLE_GROUP = {"pull": False, "put": False}
+GROUP_SORT_KEYS = """
+    (event) => {
+      if (!event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+      event.preventDefault();
+      emit(event.key === 'ArrowUp' ? -1 : 1);
+    }
+"""
 STATUS_COLORS = {
     "启动中": "pending",
     "运行中": "running",
@@ -186,6 +195,7 @@ class ScriptSidebar:
         self.keyword = ""
         self.matching_ids: set[str] = set()
         self.rows: dict[str, ScriptRow] = {}
+        self.group_toggles: dict[str, Element] = {}
         self.counts = {}
         self._last_counts = {}
         self._group_by_script: dict[str, str | None] = {}
@@ -218,56 +228,129 @@ class ScriptSidebar:
         if keyword != self.keyword:
             self.search_collapsed.clear()
         self.keyword = keyword
-        names = {group.id: group.name for group in config.groups}
-        names[None] = UNGROUPED_NAME
-        self.collapsed.intersection_update(names)
+        matches: dict[str | None, list[Script]] = {group.id: [] for group in config.groups}
+        matches[None] = []
+        self.collapsed.intersection_update(matches)
 
         self._group_by_script = {script.id: script.group_id for script in config.scripts}
         self._totals = Counter(self._group_by_script.values())
-        matches: dict[str | None, list[Script]] = {group_id: [] for group_id in names}
         for script in config.scripts:
             if keyword in f"{script.name} {script.target} {script.arguments}".casefold():
                 matches[script.group_id].append(script)
 
         self.list.clear()
         self.rows.clear()
+        self.group_toggles.clear()
         self.counts.clear()
         self._last_counts.clear()
         self.matching_ids = {script.id for scripts in matches.values() for script in scripts}
         with self.list:
-            for group_id, name in names.items():
-                members = matches[group_id]
-                if members or (not keyword and group_id is not None):
-                    self._add_group(group_id, name, members)
+            groups = [group for group in config.groups if matches[group.id] or not keyword]
+            if groups:
+                sortable = len(groups) > 1 and self._can_sort_groups()
+                with ui.column().classes("group-order") as order:
+                    for index, group in enumerate(groups):
+                        self._add_group(
+                            group.id, group.name, matches[group.id], sortable=sortable,
+                            can_move_up=index > 0, can_move_down=index < len(groups) - 1,
+                        )
+                if sortable:
+                    order.make_sortable(
+                        {**SORTABLE_OPTIONS, "fallbackClass": "group-drag-preview", "invertSwap": True},
+                        handle=".group-drag-handle",
+                        group=SORTABLE_GROUP,
+                        animation=0.12,
+                        ghost_class="group-drag-placeholder",
+                        on_end=partial(self._drop_order, self._save_group_order),
+                    )
+            if matches[None]:
+                self._add_group(None, UNGROUPED_NAME, matches[None])
             if not self.counts:
                 message = "没有匹配的脚本" if keyword else "点击「添加脚本」创建第一个运行按钮"
                 ui.label(message).classes("list-empty")
         return list(self.rows)
 
-    def _add_group(self, group_id: str | None, name: str, scripts: list[Script]) -> None:
+    def _add_group(
+        self, group_id: str | None, name: str, scripts: list[Script], *,
+        sortable: bool = False, can_move_up: bool = False, can_move_down: bool = False,
+    ) -> None:
         collapsed = self.search_collapsed if self.keyword else self.collapsed
         expanded = group_id not in collapsed
-        with ui.column().classes("script-group"):
+        available = not (self.page.service.error or self.page.service.closing)
+        with ui.column().classes("script-group") as section:
+            section.props["data-group-id"] = group_id
             with ui.row().classes("group-header"):
+                if sortable:
+                    handle = ui.icon("drag_indicator").classes("group-drag-handle")
+                    handle.props["title"] = "拖动分组，也可以聚焦组名后按 Alt + ↑ / ↓"
+                else:
+                    ui.element("span").classes("group-handle-spacer").props('aria-hidden="true"')
                 toggle = ui.button(name, icon="expand_more" if expanded else "chevron_right", color=None)
                 toggle.props("flat dense no-caps align=left").classes("group-toggle")
                 toggle.props(f"aria-expanded={str(expanded).lower()}")
+                if group_id is not None:
+                    self.group_toggles[group_id] = toggle
+                if sortable:
+                    toggle.props["aria-keyshortcuts"] = "Alt+ArrowUp Alt+ArrowDown"
+                    toggle.on("keydown", partial(self._sort_group_with_keyboard, section), js_handler=GROUP_SORT_KEYS)
                 self.counts[group_id] = ui.label().classes("group-count")
-                add = ui.button(icon="add", on_click=partial(self.page.add_script, group_id), color=None)
-                add.props('flat dense round aria-label="在本组添加脚本"').tooltip("在本组添加脚本")
-                add.set_enabled(not self.page.service.error and not self.page.service.closing)
+                add = (
+                    ui.button(icon="add", on_click=partial(self.page.add_script, group_id), color=None)
+                    .classes("group-add")
+                    .props('flat dense round aria-label="在本组添加脚本"')
+                    .tooltip("在本组添加脚本")
+                )
+                add.set_enabled(available)
                 if group_id is not None:
                     with ui.button(icon="more_horiz", color=None).props(
                         'flat dense round aria-label="分组操作"'
-                    ) as button:
-                        button.set_enabled(not self.page.service.error and not self.page.service.closing)
+                    ).classes("group-menu") as button:
+                        button.set_enabled(available)
                         with ui.menu():
+                            if sortable:
+                                ui.menu_item("上移一组", partial(self._move_group, section, -1)).set_enabled(can_move_up)
+                                ui.menu_item("下移一组", partial(self._move_group, section, 1)).set_enabled(can_move_down)
+                                ui.separator()
                             ui.menu_item("重命名", partial(self.page.edit_group, group_id))
                             ui.menu_item("删除分组", partial(self.page.delete_group, group_id))
             if expanded:
                 self._add_script_order([script for script in scripts if script.pinned])
                 self._add_script_order([script for script in scripts if not script.pinned])
             toggle.on_click(partial(self._toggle, group_id, collapsed))
+
+    def _can_sort_groups(self) -> bool:
+        return not (self.keyword or self.page.service.closing or self.page.service.error)
+
+    def _sort_group_with_keyboard(self, section: Element, event: events.GenericEventArguments):
+        if event.args in (-1, 1):
+            return self._move_group(section, event.args)
+        return None
+
+    def _move_group(self, section: Element, offset: int):
+        if section.is_deleted or not self._can_sort_groups():
+            return None
+        siblings = section.parent_slot.children
+        target = siblings.index(section) + offset
+        if 0 <= target < len(siblings):
+            return self._save_group_order(section, siblings[target], after=offset > 0, restore_focus=True)
+        return None
+
+    async def _save_group_order(
+        self, section: Element, anchor: Element, *, after: bool, restore_focus: bool = False,
+    ) -> None:
+        async with self._sort_lock:
+            if section.is_deleted or anchor.is_deleted:
+                return
+            if not self._can_sort_groups():
+                self.page.rebuild_sidebar(keep_selection=True)
+                return
+            group_id = section.props["data-group-id"]
+            await self.page.reorder_group(group_id, anchor.props["data-group-id"], after=after)
+            if restore_focus and (toggle := self.group_toggles.get(group_id)):
+                toggle.client.run_javascript(
+                    f"""if (document.activeElement === document.body)
+                        getHtmlElement({toggle.id})?.focus()"""
+                )
 
     def _add_script_order(self, scripts: list[Script]) -> None:
         if not scripts:
@@ -278,15 +361,15 @@ class ScriptSidebar:
                 self.rows[script.id] = ScriptRow(script, self, sortable=sortable)
         if sortable:
             order.make_sortable(
-                {"forceFallback": True, "fallbackOnBody": True, "fallbackTolerance": 5},
+                SORTABLE_OPTIONS,
                 handle=".script-drag-handle",
-                group={"pull": False, "put": False},
+                group=SORTABLE_GROUP,
                 animation=0.12,
                 ghost_class="script-drag-placeholder",
-                on_end=self._drop_script,
+                on_end=partial(self._drop_order, self._save_order),
             )
 
-    def _drop_script(self, event: events.SortableEventArguments):
+    def _drop_order(self, save, event: events.SortableEventArguments):
         if event.old_index == event.new_index:
             return None
         # NiceGUI 在回调前已更新子元素顺序，从新位置找相邻的锚点。
@@ -302,7 +385,7 @@ class ScriptSidebar:
             self.page.rebuild_sidebar(keep_selection=True)
             return None
         anchor = siblings[anchor_index]
-        return self._save_order(event.item, anchor, after=after)
+        return save(event.item, anchor, after=after)
 
     def sort_with_keyboard(self, row: Element, event: events.GenericEventArguments):
         if event.args not in (-1, 1) or self.keyword or self.page.service.closing:

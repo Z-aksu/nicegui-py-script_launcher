@@ -16,19 +16,24 @@ def retention_patch(previous: str, current: str) -> tuple[int, str] | None:
     if current.startswith(previous):
         return 0, current[len(previous) :]
 
-    # 当前日志达到上限后，旧前缀会被裁掉。用短锚点定位，再验证整段重叠。
-    anchor = current[:128]
-    if len(anchor) < 128:
-        return None
-    start = 0
-    for _ in range(8):
-        start = previous.find(anchor, start + 1)
-        if start < 0:
-            break
-        overlap = previous[start:]
-        if current.startswith(overlap):
-            removed = len(previous[:start].encode("utf-16-le")) // 2
-            return removed, current[len(overlap) :]
+    # 旧日志末尾会出现在新日志中，用它寻找从长到短的重叠。
+    # 避免从新日志开头找锚点时，先命中一长串将被裁掉的重复内容。
+    end = min(len(previous) - 1, len(current))
+    for anchor_size in (1024, 128):
+        anchor = previous[-anchor_size:]
+        if end < anchor_size:
+            continue
+        for _ in range(8):
+            match = current.rfind(anchor, 0, end)
+            if match < 0:
+                break
+            overlap = match + anchor_size
+            prefix = len(previous) - overlap
+            if previous.endswith(current[:overlap]):
+                removed = len(previous[:prefix].encode("utf-16-le")) // 2
+                return removed, current[overlap:]
+            end = overlap - 1
+        end = min(end, anchor_size - 1)
     return None
 
 

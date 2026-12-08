@@ -219,6 +219,14 @@ class LauncherPage:
         if await self._apply(self.service.move_script, script_id, group_id):
             self._reveal(script_id, group_id)
 
+    async def reorder_group(self, group_id: str, anchor_id: str, *, after: bool) -> None:
+        try:
+            await self.service.reorder_group(group_id, anchor_id, after=after, expected=self._config)
+        except (OSError, ValueError) as exc:
+            with self.sidebar.list.client:
+                ui.notify(f"无法保存分组顺序。{exc}", type="negative", multi_line=True)
+        self.rebuild_sidebar(keep_selection=True)
+
     async def reorder_script(self, script_id: str, anchor_id: str, *, after: bool) -> None:
         revision = self._sidebar_revision
         try:

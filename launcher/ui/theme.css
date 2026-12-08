@@ -154,8 +154,14 @@ body .q-btn.accent-button { background: var(--accent-fill) !important; color: va
   gap: 9px;
   padding: 0 6px 8px 8px;
 }
-.script-group { width: 100%; gap: 0; flex-wrap: nowrap; }
-.script-order { width: 100%; gap: 0; flex-wrap: nowrap; }
+.group-order { width: 100%; flex: none; gap: 9px; flex-wrap: nowrap; }
+.script-group { width: 100%; flex: none; gap: 0; flex-wrap: nowrap; }
+.script-order {
+  width: 100%;
+  gap: 0;
+  flex-wrap: nowrap;
+  padding-inline-start: 22px;
+}
 .group-header {
   width: 100%;
   flex-wrap: nowrap;
@@ -164,6 +170,40 @@ body .q-btn.accent-button { background: var(--accent-fill) !important; color: va
   margin-bottom: 3px;
   padding: 0 1px 3px;
   border-bottom: 1px solid var(--border);
+}
+.group-drag-handle, .group-handle-spacer { flex: 0 0 24px; }
+.group-drag-handle {
+  display: grid;
+  place-items: center;
+  height: 28px;
+  font-size: 1.08rem;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+.group-drag-handle:hover, .group-header:focus-within .group-drag-handle { color: var(--accent); }
+.group-drag-handle:active { cursor: grabbing; }
+.script-group.group-drag-placeholder {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.group-drag-placeholder > * { display: none; }
+.script-group.group-drag-preview {
+  max-width: 16rem;
+  height: auto !important;
+  padding: 3px 8px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 1px 8px color-mix(in srgb, var(--ink) 16%, transparent);
+  opacity: .95;
+}
+.group-drag-preview .group-header { margin: 0; padding: 0; border: 0; }
+.group-drag-preview .script-order, .group-drag-preview .group-toggle .q-icon,
+.group-drag-preview .group-count, .group-drag-preview .group-add, .group-drag-preview .group-menu {
+  display: none;
 }
 .group-header .q-btn { min-height: 24px; color: var(--muted); }
 .group-header .q-btn .q-icon { font-size: 1rem; }

@@ -85,6 +85,44 @@ class LauncherServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(service.config, self.store.load())
         self.assertEqual([item.id for item in service.config.scripts], ["first", "second"])
 
+    async def test_reorder_group_persists_order_without_changing_scripts(self):
+        first = ScriptGroup("dev", "开发")
+        empty = ScriptGroup("empty", "空分组")
+        last = ScriptGroup("ops", "运维")
+        scripts = [
+            self.script("dev-one", group_id=first.id, pinned=True),
+            self.script("outside"),
+            self.script("ops-one", group_id=last.id),
+            self.script("dev-two", group_id=first.id),
+        ]
+        self.store.save(scripts, [first, empty, last])
+        service = LauncherService(self.store)
+
+        await service.reorder_group(last.id, first.id, after=False, expected=service.config)
+        self.assertEqual(LauncherService(self.store).config.groups, [last, first, empty])
+        await service.reorder_group(last.id, empty.id, after=True, expected=service.config)
+        self.assertEqual(self.store.load().groups, [first, empty, last])
+        self.assertEqual(self.store.load().scripts, scripts)
+
+    async def test_reorder_group_rejects_stale_or_missing_groups_and_failed_saves(self):
+        first, second = ScriptGroup("dev", "开发"), ScriptGroup("ops", "运维")
+        self.store.save([], [first, second])
+        service = LauncherService(self.store)
+        outdated = service.config
+        await service.save_group(ScriptGroup("extra", "其他"), create=True)
+
+        with self.assertRaisesRegex(ValueError, "分组列表已更新"):
+            await service.reorder_group(first.id, second.id, after=True, expected=outdated)
+        with self.assertRaisesRegex(ValueError, "分组不存在"):
+            await service.reorder_group(first.id, "missing", after=True, expected=service.config)
+        with (
+            patch.object(self.store, "save", side_effect=OSError("write failed")),
+            self.assertRaisesRegex(OSError, "write failed"),
+        ):
+            await service.reorder_group(first.id, second.id, after=True, expected=service.config)
+        self.assertEqual(service.config, self.store.load())
+        self.assertEqual(service.config.groups[:2], [first, second])
+
     async def test_moving_running_script_preserves_its_run(self):
         group = ScriptGroup("dev", "开发")
         target = self.root / "wait.py"

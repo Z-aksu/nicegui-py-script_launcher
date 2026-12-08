@@ -176,6 +176,26 @@ class LauncherService:
 
         await self._change(update)
 
+    async def reorder_group(
+        self, group_id: str, anchor_id: str, *, after: bool, expected: LauncherConfig
+    ) -> LauncherConfig:
+        def update(config: LauncherConfig) -> LauncherConfig:
+            if config is not expected:
+                raise ValueError("分组列表已更新，请重试。")
+            groups_by_id = {group.id: group for group in config.groups}
+            group, anchor = groups_by_id.get(group_id), groups_by_id.get(anchor_id)
+            if group is None or anchor is None:
+                raise ValueError("分组不存在。")
+            if group == anchor:
+                return config
+
+            groups = config.groups.copy()
+            groups.remove(group)
+            groups.insert(groups.index(anchor) + int(after), group)
+            return replace(config, groups=groups)
+
+        return await self._change(update)
+
     async def move_script(self, script_id: str, group_id: str | None) -> None:
         def update(config: LauncherConfig) -> LauncherConfig:
             if self.script(script_id) is None:
